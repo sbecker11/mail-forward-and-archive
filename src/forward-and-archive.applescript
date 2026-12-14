@@ -5,7 +5,9 @@
 -- archives the selection with Mail's own Archive command (Ctrl-Cmd-A),
 -- and verifies that each message actually left the Inbox.
 --
--- Designed to run inside a macOS Shortcuts "Run AppleScript" action.
+-- Runs from the Hammerspoon hotkey or a macOS Shortcuts "Run AppleScript" action.
+-- The run log is copied to the clipboard and appended to
+-- ~/Library/Logs/forward-and-archive.log.
 
 -- ===== CONFIGURATION =====
 -- acctName: the account's Description in Mail > Settings > Accounts
@@ -32,8 +34,7 @@ on run {input, parameters}
 		end repeat
 	end tell
 	if (count of msgRefs) is 0 then
-		my showLog(logLines)
-		return input
+		return my showLog(logLines, parameters)
 	end if
 	
 	-- 2. Archive FIRST, while focus is still on the message list.
@@ -110,17 +111,40 @@ on run {input, parameters}
 		set end of logLines to "   STILL IN INBOX: " & (contents of mid)
 	end repeat
 	
-	my showLog(logLines)
-	return input
+	return my showLog(logLines, parameters)
 end run
 
-on showLog(logLines)
+-- The Hammerspoon launcher passes "hammerspoon" as the second run argument
+-- and posts its own notification from the returned report.
+on showLog(logLines, parameters)
 	set AppleScript's text item delimiters to linefeed
 	set report to logLines as text
 	set AppleScript's text item delimiters to ""
 	set the clipboard to report
-	tell application "Mail"
-		activate
-		display dialog "Forward and Archive finished (summary copied to clipboard). Press Return to close." default answer report buttons {"OK"} default button "OK"
-	end tell
+	
+	set problems to 0
+	set summary to ""
+	repeat with l in logLines
+		set l to contents of l
+		if l contains "FAILED" or l contains "STILL IN INBOX" then set problems to problems + 1
+		if l starts with "Out of Inbox:" or l starts with "Selected: 0" then set summary to l
+	end repeat
+	
+	try
+		set stamp to do shell script "date '+%Y-%m-%d %H:%M:%S'"
+		do shell script "printf '%s\\n' " & quoted form of ("=== " & stamp & " (" & problems & " problem(s))" & linefeed & report) & " >> " & quoted form of (my logPath())
+	end try
+	
+	if parameters is not "hammerspoon" then
+		if problems > 0 then
+			display notification (summary & " — details on clipboard") with title "Forward and Archive: " & problems & " problem(s)" sound name "Basso"
+		else
+			display notification summary with title "Forward and Archive finished"
+		end if
+	end if
+	return report
 end showLog
+
+on logPath()
+	return (POSIX path of (path to home folder)) & "Library/Logs/forward-and-archive.log"
+end logPath

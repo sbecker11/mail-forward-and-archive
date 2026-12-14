@@ -159,7 +159,7 @@ ACCT_NAME="you@gmail.com" DEST_ADDRESS="destination@example.com" ./hammerspoon/i
 4. In Mail, select messages in the Inbox and press **⌃⌥⌘F** (Control-Option-Command-F).
 5. On the first run, allow control of **Mail** and **System Events** when prompted. If you missed the prompt, enable it under **Privacy & Security → Automation**.
 
-The hotkey only acts when Mail is the frontmost app. Otherwise it shows an alert and does nothing. The result dialog and clipboard log are the same as with Shortcuts.
+The hotkey only acts when Mail is the frontmost app. Otherwise it shows an alert and does nothing. The run log goes to the clipboard and `~/Library/Logs/forward-and-archive.log`, the same as with Shortcuts, and a notification gives the result; one that reports a problem stays on screen until dismissed.
 
 ### Changing the hotkey
 
@@ -189,7 +189,7 @@ Remove the `require("forward-and-archive")` line from `~/.hammerspoon/init.lua`,
 3. Select one or more messages (⌘-click or ⇧-click).
 4. Run the shortcut, or press the Hammerspoon hotkey (⌃⌥⌘F by default).
 
-A dialog shows the log, which is also copied to the clipboard.
+No dialog opens. A notification gives the result ("Out of Inbox: N of N", or the number of problems), and the full log is copied to the clipboard and appended to `~/Library/Logs/forward-and-archive.log`.
 
 Running the shortcut again on the same message forwards it again. If you don't want duplicates at the destination, deduplicate there.
 
