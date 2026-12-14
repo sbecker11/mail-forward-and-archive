@@ -78,18 +78,17 @@ After this, ⌃⌘A, whether you press it or the script does, files messages int
 
 ### Configure the script
 
-Open `src/forward-and-archive.applescript` and edit the two properties at the top:
+Open `src/forward-and-archive.applescript` and edit the property at the top:
 
 ```applescript
-property acctName : "you@gmail.com"              -- account Description in Mail
 property destAddress : "destination@example.com" -- where to forward
 ```
 
-`acctName` must match the account's **Description** in _Mail → Settings → Accounts_. That's often, but not always, the email address. It's used only for the verification step. If you're unsure, run `tools/list-mailboxes.applescript` in Script Editor to see the exact account names.
+Each message's own account is used to find its Inbox, so the script works with messages from any account.
 
 ### Run the script
 
-There are two ways to run `src/forward-and-archive.applescript` on messages you have selected in the Inbox of the Mail account named by `acctName`. Hold ⌘ and click to select more than one message.
+There are two ways to run `src/forward-and-archive.applescript` on messages you have selected in an account's Inbox. Hold ⌘ and click to select more than one message.
 
 - **Option A.** A shortcut in the Shortcuts app. Continue with [Option A](#option-a-set-up-an-apple-shortcut).
 - **Option B.** A Hammerspoon hotkey. Skip to [Option B](#option-b-set-up-a-hammerspoon-hotkey).
@@ -130,7 +129,7 @@ From the repository folder:
 The installer:
 
 1. Installs Hammerspoon with Homebrew (`brew install --cask hammerspoon`) if it isn't already installed.
-2. Prompts for your Mail account Description (`acctName`) and the forward-to address (`destAddress`).
+2. Prompts for the forward-to address (`destAddress`).
 3. Copies a configured copy of the AppleScript and the Lua module into `~/.hammerspoon/`. Any existing copies are backed up as `.bak`.
 4. Adds `require("forward-and-archive")` to `~/.hammerspoon/init.lua`, if it isn't already there.
 5. Launches Hammerspoon.
@@ -138,13 +137,13 @@ The installer:
 To run it non-interactively:
 
 ```bash
-ACCT_NAME="you@gmail.com" DEST_ADDRESS="destination@example.com" ./hammerspoon/install.sh
+DEST_ADDRESS="destination@example.com" ./hammerspoon/install.sh
 ```
 
 ### Manual install
 
 1. Install Hammerspoon: `brew install --cask hammerspoon`, or download it from hammerspoon.org.
-2. Copy `src/forward-and-archive.applescript` to `~/.hammerspoon/` and edit the two properties at the top.
+2. Copy `src/forward-and-archive.applescript` to `~/.hammerspoon/` and edit the `destAddress` property at the top.
 3. Copy `hammerspoon/forward-and-archive.lua` to `~/.hammerspoon/`.
 4. Add this line to `~/.hammerspoon/init.lua`:
    ```lua
@@ -219,16 +218,18 @@ Out of Inbox: 6 of 6
 | `• <subject>`                              | The message's **subject line**. Job digests often use the first listing as the subject, but the whole message is forwarded.                                       |
 | `forwarded: OK`                            | The forward was created and sent.                                                                                                                                 |
 | `Out of Inbox: X of N`                     | Messages confirmed gone from the Inbox after up to 10 seconds. Any error during this check counts as _still in Inbox_, so a failure can't be reported as success. |
-| `STILL IN INBOX: <message-id>`             | That message didn't leave the Inbox. See [Troubleshooting](#troubleshooting).                                                                                     |
+| `STILL IN INBOX (<account>): <message-id>` | That message didn't leave the Inbox. See [Troubleshooting](#troubleshooting).                                                                                     |
+| `NOT IN INBOX (already in <account>/<mailbox>): <subject>` | The message wasn't in its account's Inbox when you ran the script, so there was nothing to archive. It is still forwarded, and the run counts as a problem. |
+| `Archive skipped: no selected message is in an Inbox` | Every selected message was already out of the Inbox, so ⌃⌘A wasn't sent. |
 
 ---
 
 ## How it works
 
-1. **Capture.** Read Mail's selection and store a reference and Message-ID for each message. This doesn't move keyboard focus.
+1. **Capture.** Read Mail's selection and store a reference and Message-ID for each message, and look the Message-ID up in the Inbox of the message's account. This doesn't move keyboard focus.
 2. **Archive first.** Bring Mail to the front, wait until it's actually frontmost, and send ⌃⌘A. This has to happen _before_ forwarding, because sending a forward moves focus away from the message list and the keystroke would then do nothing.
 3. **Forward.** Forward each stored message, without opening a window, to `destAddress`. The references stay valid after archiving because Mail tends to hand the script the _All Mail_ copy of a Gmail message, which archiving doesn't remove.
-4. **Verify.** Poll the account's `INBOX` for each Message-ID for up to 10 seconds total.
+4. **Verify.** Poll each message's Inbox for its Message-ID for up to 10 seconds total.
 
 ---
 
@@ -268,8 +269,8 @@ Mail didn't come to the front in time. Click into Mail's message list before run
 - Press ⌃⌘A yourself on the same message. If that doesn't archive it either, it's a Mail or Gmail problem, not the script. Check _Mailbox Behaviors_ under [Point Mail's Archive behavior at that label](#point-mails-archive-behavior-at-that-label).
 - Force a refresh with **Mailbox → Get All New Mail**, or **Take All Accounts Offline** and then **Online**, and compare with Gmail on the web.
 
-`Verify FAILED: Mail got an error: Can't get mailbox "INBOX" of account …`
-`acctName` doesn't match the account's Description in Mail. Run `tools/list-mailboxes.applescript` to see the exact name.
+`NOT IN INBOX (already in …)`
+The message had already left the Inbox, for example because it was selected from the Archive mailbox or from search results. Select messages in an Inbox.
 
 `forward FAILED: …`
 Check that the account can send mail and that `destAddress` is correct.
@@ -289,7 +290,6 @@ Make sure you're running the current script. Earlier experimental versions that 
 
 - **Hammerspoon launcher is new.** The AppleScript is the tested version, but the Hammerspoon launcher hasn't been run end-to-end yet. Please report any problems.
 - **UI-dependent.** Archiving relies on a simulated ⌃⌘A, so Mail must be able to come to the front, and focus must be on the message list.
-- **One account is verified.** Forwarding and archiving work for any selected messages, but verification only checks the Inbox of `acctName`.
 - **No deduplication.** Re-running forwards again.
 - **Tested setup:** Apple Mail with Gmail over IMAP, run from macOS Shortcuts in October 2026. Mail's scripting behavior changes between macOS releases.
 

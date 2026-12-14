@@ -4,7 +4,7 @@
 # Usage:
 #   ./hammerspoon/install.sh
 # Non-interactive:
-#   ACCT_NAME="you@gmail.com" DEST_ADDRESS="dest@example.com" ./hammerspoon/install.sh
+#   DEST_ADDRESS="dest@example.com" ./hammerspoon/install.sh
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,19 +29,15 @@ else
 fi
 
 # 2. Configuration
-ACCT_NAME="${ACCT_NAME:-}"
 DEST_ADDRESS="${DEST_ADDRESS:-}"
-if [ -z "$ACCT_NAME" ]; then
-  read -rp "Mail account Description (Mail > Settings > Accounts), e.g. you@gmail.com: " ACCT_NAME
-fi
 if [ -z "$DEST_ADDRESS" ]; then
   read -rp "Address to forward messages to: " DEST_ADDRESS
 fi
-if [ -z "$ACCT_NAME" ] || [ -z "$DEST_ADDRESS" ]; then
-  echo "✗ Both values are required."; exit 1
+if [ -z "$DEST_ADDRESS" ]; then
+  echo "✗ A forward-to address is required."; exit 1
 fi
-case "$ACCT_NAME$DEST_ADDRESS" in
-  *'"'*|*'|'*|*'\'*) echo "✗ Values may not contain \" | or \\"; exit 1 ;;
+case "$DEST_ADDRESS" in
+  *'"'*|*'|'*|*'\'*) echo "✗ The address may not contain \" | or \\"; exit 1 ;;
 esac
 
 # 3. Copy files (backing up anything already there)
@@ -50,8 +46,7 @@ for f in "$DEST_SCRIPT" "$DEST_LUA"; do
   if [ -f "$f" ]; then cp "$f" "$f.bak"; echo "  (backed up $(basename "$f") → $(basename "$f").bak)"; fi
 done
 
-sed -e "s|^property acctName : .*|property acctName : \"$ACCT_NAME\"|" \
-    -e "s|^property destAddress : .*|property destAddress : \"$DEST_ADDRESS\"|" \
+sed -e "s|^property destAddress : .*|property destAddress : \"$DEST_ADDRESS\"|" \
     "$SRC_SCRIPT" > "$DEST_SCRIPT"
 cp "$SRC_LUA" "$DEST_LUA"
 echo "✓ Installed $DEST_SCRIPT"

@@ -33,7 +33,8 @@ function M.report(text)
   print("[forward-and-archive]\n" .. text)
   local problems, summary = 0, nil
   for line in text:gmatch("[^\n]+") do
-    if line:find("FAILED", 1, true) or line:find("STILL IN INBOX", 1, true) then
+    if line:find("FAILED", 1, true) or line:find("STILL IN INBOX", 1, true)
+        or line:match("^NOT IN INBOX") then
       problems = problems + 1
     end
     if line:match("^Out of Inbox:") or line:match("^Selected: 0") then
