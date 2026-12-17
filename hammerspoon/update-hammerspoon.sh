@@ -16,14 +16,14 @@
 #      that's already bound to a different address is reported, not changed.
 #   4. Makes sure init.lua loads the module, then reloads Hammerspoon.
 #
-# Env: HS_DIR (default ~/.hammerspoon) — used by the tests.
+# Env: HS_DIR (default ~/.hammerspoon), HOTKEYS_CONF (default hammerspoon/hotkeys.conf).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HS_DIR="${HS_DIR:-$HOME/.hammerspoon}"
 SRC_SCRIPT="$REPO_DIR/src/forward-and-archive.applescript"
 SRC_LUA="$REPO_DIR/hammerspoon/forward-and-archive.lua"
-CONF="$REPO_DIR/hammerspoon/hotkeys.conf"
+CONF="${HOTKEYS_CONF:-$REPO_DIR/hammerspoon/hotkeys.conf}"
 DEST_SCRIPT="$HS_DIR/forward-and-archive.applescript"
 DEST_LUA="$HS_DIR/forward-and-archive.lua"
 HOTKEYS="$HS_DIR/forward-and-archive-hotkeys.lua"

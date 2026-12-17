@@ -9,7 +9,7 @@ ok()   { pass=$((pass+1)); echo "  ok - $1"; }
 bad()  { fail=$((fail+1)); echo "  FAIL - $1"; }
 check(){ if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 fresh(){ d="$(mktemp -d)"; echo "$d"; }
-upd()  { HS_DIR="$1" "$UPD" --no-reload "${@:2}"; }
+upd()  { HS_DIR="$1" HOTKEYS_CONF="${HOTKEYS_CONF:-/nonexistent}" "$UPD" --no-reload "${@:2}"; }
 nkeys(){ grep -c 'key = "' "$1/forward-and-archive-hotkeys.lua"; }
 luaok(){ if command -v luac >/dev/null 2>&1; then luac -p "$1"; else true; fi; }
 
@@ -57,12 +57,11 @@ out=$(upd "$d")
 check "both carried over"          '[ "$(nkeys "$d")" = 2 ] && grep -q "me+political@x.com" "$d/forward-and-archive-hotkeys.lua"'
 
 echo "reads hotkeys.conf when given no arguments"
-d=$(fresh); conf="$REPO/hammerspoon/hotkeys.conf"; saved=""
-[ -f "$conf" ] && { saved="$(mktemp)"; cp "$conf" "$saved"; }
+d=$(fresh); conf="$(mktemp)"   # never the repo's real hotkeys.conf
 printf '# comment\nL  me+later@x.com  Later\n' > "$conf"
-out=$(upd "$d")
+out=$(HOTKEYS_CONF="$conf" upd "$d")
 check "conf hotkey added"          'grep -q "key = \"L\", label = \"Later\", to = \"me+later@x.com\"" "$d/forward-and-archive-hotkeys.lua"'
-if [ -n "$saved" ]; then mv "$saved" "$conf"; else rm -f "$conf"; fi
+rm -f "$conf"
 
 echo "dry run writes nothing"
 d=$(fresh); out=$(upd "$d" --dry-run F=a@x.com)
