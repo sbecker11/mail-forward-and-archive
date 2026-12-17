@@ -158,7 +158,7 @@ DEST_ADDRESS="destination@example.com" ./hammerspoon/install.sh
 4. In Mail, select messages in the Inbox and press **⌃⌥⌘F** (Control-Option-Command-F).
 5. On the first run, allow control of **Mail** and **System Events** when prompted. If you missed the prompt, enable it under **Privacy & Security → Automation**.
 
-The hotkey only acts when Mail is the frontmost app. Otherwise it shows an alert and does nothing. The run log goes to the clipboard and `~/Library/Logs/forward-and-archive.log`, the same as with Shortcuts, and a notification gives the result; one that reports a problem stays on screen until dismissed.
+The hotkeys are switched on only while Mail is the frontmost app; in any other app the keystroke passes through untouched. The run log goes to the clipboard and `~/Library/Logs/forward-and-archive.log`, the same as with Shortcuts, and a notification gives the result; one that reports a problem stays on screen until dismissed.
 
 ### Changing the hotkey
 
@@ -171,7 +171,7 @@ return {
 }
 ```
 
-Every hotkey is ⌃⌥⌘ plus its `key`; add `mods = { ... }` to an entry to change that. Edit the file and reload the config. Without the file, ⌃⌥⌘F forwards to the AppleScript's `destAddress`, as before.
+Every hotkey is ⌃⌥⌘ plus its `key`; add `mods = { ... }` to an entry to change that. Several keys may share one address. The hotkeys are active only while Mail is the frontmost app, so a key can also be used by another hotkey outside Mail; set `M.mailOnly = false` in the module to make them global. Edit the file and reload the config. Without the file, ⌃⌥⌘F forwards to the AppleScript's `destAddress`, as before.
 
 To add hotkeys without editing Lua, use the update script. It appends any hotkey whose key isn't already in the file and never changes or removes an existing one:
 

@@ -2,4 +2,5 @@
 # Copy to hotkeys.conf (gitignored, so your addresses stay out of the repo).
 # One per line:  KEY  ADDRESS  [LABEL]   (Ctrl-Option-Cmd + KEY)
 F  you+leads@example.com      Leads
+L  you+leads@example.com      Leads
 P  you+political@example.com  Political

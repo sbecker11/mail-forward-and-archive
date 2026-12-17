@@ -16,6 +16,9 @@ M.mods = { "ctrl", "alt", "cmd" }   -- hotkey modifiers
 -- hammerspoon/update-hammerspoon.sh appends to it and never overwrites it, so
 -- re-installing this module keeps your hotkeys. With no hotkeys file, one
 -- hotkey (Ctrl-Option-Cmd-F) forwards to the AppleScript's destAddress.
+-- Mail-only: the hotkeys are switched on while Mail is the frontmost app and
+-- off otherwise, so they can share keys with hotkeys you use elsewhere.
+M.mailOnly = true
 M.hotkeysPath = hs.configdir .. "/forward-and-archive-hotkeys.lua"
 M.defaultBindings = { { key = "F", label = "Forward", to = nil } }
 -- ==========================
@@ -102,7 +105,27 @@ end
 M.bindings = M.loadBindings()
 M.hotkeys = {}
 for _, b in ipairs(M.bindings) do
-  table.insert(M.hotkeys, hs.hotkey.bind(b.mods or M.mods, b.key, function() M.run(b) end))
+  table.insert(M.hotkeys, hs.hotkey.new(b.mods or M.mods, b.key, function() M.run(b) end))
+end
+
+function M.setEnabled(on)
+  for _, hk in ipairs(M.hotkeys) do
+    if on then hk:enable() else hk:disable() end
+  end
+end
+
+if M.mailOnly then
+  local front = hs.application.frontmostApplication()
+  M.setEnabled(front ~= nil and front:name() == "Mail")
+  -- Kept on M so the watcher isn't garbage-collected.
+  M.watcher = hs.application.watcher.new(function(appName, event)
+    if event == hs.application.watcher.activated then
+      M.setEnabled(appName == "Mail")
+    end
+  end)
+  M.watcher:start()
+else
+  M.setEnabled(true)
 end
 
 return M
