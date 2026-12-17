@@ -10,12 +10,18 @@
 -- ~/Library/Logs/forward-and-archive.log.
 
 -- ===== CONFIGURATION =====
--- destAddress: where selected messages are forwarded.
+-- destAddress: where selected messages are forwarded when the caller passes
+-- no address. The Hammerspoon launcher passes each hotkey's own address as
+-- the first argument (see hammerspoon/forward-and-archive-hotkeys.example.lua).
 property destAddress : "destination@example.com"
 -- ==========================
 
 on run {input, parameters}
-	set logLines to {}
+	-- A text first argument containing "@" overrides destAddress.
+	try
+		if class of input is text and input contains "@" then set my destAddress to input
+	end try
+	set logLines to {"To: " & (my destAddress)}
 	set msgRefs to {}
 	set checks to {} -- {message id, Inbox mailbox, account name} per message found in an Inbox
 	

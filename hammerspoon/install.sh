@@ -42,6 +42,11 @@ esac
 
 # 3. Copy files (backing up anything already there)
 mkdir -p "$HS_DIR"
+# An earlier install may have bound hotkeys inside forward-and-archive.lua.
+# Move them to the hotkeys file first so overwriting the module keeps them.
+if [ -f "$DEST_LUA" ] && [ ! -f "$HS_DIR/forward-and-archive-hotkeys.lua" ]; then
+  HS_DIR="$HS_DIR" "$REPO_DIR/hammerspoon/update-hammerspoon.sh" --no-reload
+fi
 for f in "$DEST_SCRIPT" "$DEST_LUA"; do
   if [ -f "$f" ]; then cp "$f" "$f.bak"; echo "  (backed up $(basename "$f") → $(basename "$f").bak)"; fi
 done
@@ -71,5 +76,6 @@ Next steps:
      (System Settings → Privacy & Security → Accessibility → Hammerspoon).
   2. Hammerspoon menu-bar icon → Reload Config.
   3. In Mail, select messages in the Inbox and press Ctrl-Option-Cmd-F.
+     More hotkeys (one address each): ./hammerspoon/update-hammerspoon.sh KEY=address=Label
   4. Allow Hammerspoon/osascript to control Mail and System Events when prompted.
 MSG

@@ -162,22 +162,40 @@ The hotkey only acts when Mail is the frontmost app. Otherwise it shows an alert
 
 ### Changing the hotkey
 
-Edit the configuration block in `~/.hammerspoon/forward-and-archive.lua` and reload the config:
+Hotkeys live in their own local file, `~/.hammerspoon/forward-and-archive-hotkeys.lua`, so updating the module never touches them. Each entry is one hotkey with its own forward-to address:
 
 ```lua
-M.mods = { "ctrl", "alt", "cmd" }
-M.key  = "F"
+return {
+  { key = "F", label = "Leads",     to = "you+leads@example.com" },
+  { key = "P", label = "Political", to = "you+political@example.com" },
+}
 ```
+
+Every hotkey is ⌃⌥⌘ plus its `key`; add `mods = { ... }` to an entry to change that. Edit the file and reload the config. Without the file, ⌃⌥⌘F forwards to the AppleScript's `destAddress`, as before.
+
+To add hotkeys without editing Lua, use the update script. It appends any hotkey whose key isn't already in the file and never changes or removes an existing one:
+
+```bash
+./hammerspoon/update-hammerspoon.sh P=you+political@example.com=Political
+```
+
+Or list them in `hammerspoon/hotkeys.conf` (gitignored, so your addresses stay out of the repository; see `hotkeys.conf.example`) and run the script with no arguments. Add `--dry-run` to see what it would change.
 
 Release the hotkey promptly after pressing it. The script sends ⌃⌘A about half a second later, and modifier keys still held down could combine with it.
 
 ### Updating
 
-After pulling a new version of the repository, re-run `./hammerspoon/install.sh`. It overwrites the installed copies, keeping `.bak` backups, and leaves `init.lua` alone if it's already set up.
+After pulling a new version of the repository, run:
+
+```bash
+./hammerspoon/update-hammerspoon.sh
+```
+
+It refreshes the installed AppleScript (keeping your `destAddress`) and Lua module, keeping `.bak` backups; creates the hotkeys file on first run, carrying over the hotkeys your old module bound; appends hotkeys from `hammerspoon/hotkeys.conf`; makes sure `init.lua` loads the module; and reloads Hammerspoon (via the `hs` command-line tool if installed, otherwise reload by hand). Re-running `./hammerspoon/install.sh` also works and keeps your hotkeys.
 
 ### Uninstalling
 
-Remove the `require("forward-and-archive")` line from `~/.hammerspoon/init.lua`, delete `~/.hammerspoon/forward-and-archive.*`, and reload the config.
+Remove the `require("forward-and-archive")` line from `~/.hammerspoon/init.lua`, delete `~/.hammerspoon/forward-and-archive.*` and `~/.hammerspoon/forward-and-archive-hotkeys.lua`, and reload the config.
 
 ---
 
@@ -302,10 +320,15 @@ mail-forward-and-archive/
 ├── README.md
 ├── LICENSE
 ├── hammerspoon/
-│   ├── forward-and-archive.lua           # Hammerspoon hotkey module
-│   └── install.sh                        # installs Hammerspoon + hotkey
+│   ├── forward-and-archive.lua                       # Hammerspoon hotkey module
+│   ├── forward-and-archive-hotkeys.example.lua       # format of ~/.hammerspoon/forward-and-archive-hotkeys.lua
+│   ├── hotkeys.conf.example                          # copy to hotkeys.conf (gitignored) for update-hammerspoon.sh
+│   ├── install.sh                                    # installs Hammerspoon + hotkey
+│   └── update-hammerspoon.sh                         # refreshes installed files, appends missing hotkeys
 ├── src/
 │   └── forward-and-archive.applescript   # Shortcuts "Run AppleScript" action, or run by Hammerspoon
+├── tests/
+│   └── test-update-hammerspoon.sh        # ./tests/test-update-hammerspoon.sh
 └── tools/
     └── list-mailboxes.applescript        # diagnostic: list account and mailbox names
 ```

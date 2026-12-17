@@ -11,7 +11,13 @@ local M = {}
 
 -- ===== CONFIGURATION =====
 M.mods = { "ctrl", "alt", "cmd" }   -- hotkey modifiers
-M.key  = "F"                        -- hotkey key  (default: Ctrl-Option-Cmd-F)
+-- Hotkeys live in ~/.hammerspoon/forward-and-archive-hotkeys.lua, a local
+-- file that returns { { key = "F", label = "Leads", to = "a@b.com" }, ... }.
+-- hammerspoon/update-hammerspoon.sh appends to it and never overwrites it, so
+-- re-installing this module keeps your hotkeys. With no hotkeys file, one
+-- hotkey (Ctrl-Option-Cmd-F) forwards to the AppleScript's destAddress.
+M.hotkeysPath = hs.configdir .. "/forward-and-archive-hotkeys.lua"
+M.defaultBindings = { { key = "F", label = "Forward", to = nil } }
 -- ==========================
 
 M.scriptPath = hs.configdir .. "/forward-and-archive.applescript"
@@ -50,7 +56,8 @@ function M.report(text)
   end
 end
 
-function M.run()
+function M.run(binding)
+  binding = binding or M.defaultBindings[1]
   local front = hs.application.frontmostApplication()
   if not front or front:name() ~= "Mail" then
     hs.alert.show("Forward and Archive: switch to Mail and select messages first")
@@ -65,7 +72,7 @@ function M.run()
     return
   end
 
-  hs.alert.show("Forward and Archive…")
+  hs.alert.show("Forward and Archive → " .. (binding.label or binding.to or "default") .. "…")
   -- The script's run handler is `on run {input, parameters}`. The second
   -- argument tells it to skip its own notification and return the report.
   M.task = hs.task.new("/usr/bin/osascript", function(exitCode, stdOut, stdErr)
@@ -76,10 +83,26 @@ function M.run()
       return
     end
     M.report(stdOut)
-  end, { M.scriptPath, "", "hammerspoon" })
+  end, { M.scriptPath, binding.to or "", "hammerspoon" })
   M.task:start()
 end
 
-M.hotkey = hs.hotkey.bind(M.mods, M.key, M.run)
+-- Loads the local hotkeys file; falls back to the single default hotkey.
+function M.loadBindings()
+  if not hs.fs.attributes(M.hotkeysPath) then return M.defaultBindings end
+  local ok, list = pcall(dofile, M.hotkeysPath)
+  if not ok or type(list) ~= "table" or #list == 0 then
+    print("[forward-and-archive] ignoring " .. M.hotkeysPath .. ": " .. tostring(list))
+    hs.alert.show("Forward and Archive: hotkeys file unreadable, using Ctrl-Option-Cmd-F only")
+    return M.defaultBindings
+  end
+  return list
+end
+
+M.bindings = M.loadBindings()
+M.hotkeys = {}
+for _, b in ipairs(M.bindings) do
+  table.insert(M.hotkeys, hs.hotkey.bind(b.mods or M.mods, b.key, function() M.run(b) end))
+end
 
 return M
