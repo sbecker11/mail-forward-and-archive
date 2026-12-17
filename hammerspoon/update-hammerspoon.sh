@@ -85,8 +85,8 @@ else
 fi
 
 # 2. Hotkeys file: create once, migrating what the old module bound.
+entries=""
 if [ ! -f "$HOTKEYS" ]; then
-  entries=""
   if [ -f "$DEST_LUA" ]; then
     # Two-hotkey copies (M.bindings) list entries as { key = "X", ..., to = "..." }.
     entries="$(grep -E '^[[:space:]]*\{[[:space:]]*key[[:space:]]*=' "$DEST_LUA" | grep -E 'to[[:space:]]*=[[:space:]]*"' || true)"
@@ -123,7 +123,8 @@ fi
 added=0
 for w in "${WANT[@]+"${WANT[@]}"}"; do
   IFS='|' read -r key addr label <<< "$w"
-  existing="$( { [ -f "$HOTKEYS" ] && grep -iE "key[[:space:]]*=[[:space:]]*\"$key\"" "$HOTKEYS"; } || true)"
+  if [ -f "$HOTKEYS" ]; then current="$(cat "$HOTKEYS")"; else current="${entries:-}"; fi  # dry run: file not created yet
+  existing="$(printf '%s\n' "$current" | grep -iE "key[[:space:]]*=[[:space:]]*\"$key\"" || true)"
   if [ -n "$existing" ]; then
     if printf '%s' "$existing" | grep -qF "\"$addr\""; then
       echo "✓ ⌃⌥⌘$key already present → $addr"
