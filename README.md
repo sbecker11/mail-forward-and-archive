@@ -27,7 +27,7 @@ It was built for a Gmail account in Apple Mail, where the obvious AppleScript ap
   - [Automatic install](#automatic-install)
   - [Manual install](#manual-install)
   - [After installing](#after-installing)
-  - [Changing the hotkey](#changing-the-hotkey)
+  - [Hotkeys](#hotkeys)
   - [Updating](#updating)
   - [Uninstalling](#uninstalling)
 - [Usage](#usage)
@@ -114,7 +114,7 @@ Grant permissions on the first run:
 
 ## Option B: Set up a Hammerspoon hotkey
 
-[Hammerspoon](https://www.hammerspoon.org/) is a free macOS automation tool scripted in Lua. Use it instead of Shortcuts if you want a global hotkey that doesn't depend on the Shortcuts app or its permission prompts. It runs the **same** AppleScript.
+[Hammerspoon](https://www.hammerspoon.org/) is a free macOS automation tool scripted in Lua. Use it instead of Shortcuts if you want hotkeys that don't depend on the Shortcuts app or its permission prompts, including several hotkeys that each forward to a different address. It runs the **same** AppleScript.
 
 Complete [Create the NewArchived label in Gmail on the web](#create-the-newarchived-label-in-gmail-on-the-web) and [Point Mail's Archive behavior at that label](#point-mails-archive-behavior-at-that-label) first. You can skip [Configure the script](#configure-the-script), because the installer fills in your addresses.
 
@@ -155,33 +155,84 @@ DEST_ADDRESS="destination@example.com" ./hammerspoon/install.sh
 1. **System Settings → Privacy & Security → Accessibility:** enable **Hammerspoon**.
 2. Optional: in Hammerspoon's **Preferences**, turn on **Launch Hammerspoon at login**.
 3. Click the Hammerspoon menu-bar icon and choose **Reload Config**.
-4. In Mail, select messages in the Inbox and press **⌃⌥⌘F** (Control-Option-Command-F).
+4. In Mail, select messages in the Inbox and press **⌃⌥⌘F** (Control-Option-Command-F), the default hotkey. To set up your own hotkeys, see [Hotkeys](#hotkeys).
 5. On the first run, allow control of **Mail** and **System Events** when prompted. If you missed the prompt, enable it under **Privacy & Security → Automation**.
 
 The hotkeys are switched on only while Mail is the frontmost app; in any other app the keystroke passes through untouched. The run log goes to the clipboard and `~/Library/Logs/forward-and-archive.log`, the same as with Shortcuts, and a notification gives the result; one that reports a problem stays on screen until dismissed.
 
-### Changing the hotkey
+### Hotkeys
 
-Hotkeys live in their own local file, `~/.hammerspoon/forward-and-archive-hotkeys.lua`, so updating the module never touches them. Each entry is one hotkey with its own forward-to address:
+Each hotkey forwards the selected messages to its own address, then archives and verifies them like any other run. You can have as many as you like, for example one per destination inbox:
+
+| Hotkey | Forwards to | Label shown |
+|---|---|---|
+| ⌃⌥⌘L | `you+leads@example.com` | Leads |
+| ⌃⌥⌘P | `you+political@example.com` | Political |
+
+**How they behave**
+
+- **Mail only.** The hotkeys switch on when Mail becomes the frontmost app and off when you leave it, so in any other app the keystroke passes through untouched. A key can therefore also be used by a different hotkey outside Mail, such as a global ⌃⌥⌘L in your own `init.lua`. To make the forward hotkeys global instead, set `M.mailOnly = false` in `forward-and-archive.lua`.
+- **One address per hotkey.** The launcher passes the hotkey's address to the AppleScript, which uses it instead of `destAddress`. Several keys may share one address.
+- **Feedback.** Pressing a hotkey shows an alert naming it ("Forward and Archive → Leads…"). The first line of the run log shows the address used (`To: …`).
+- **Default.** With no hotkeys file, a single hotkey, ⌃⌥⌘F, forwards to the AppleScript's `destAddress`. This is how a fresh `install.sh` works.
+- **One run at a time.** Pressing a hotkey while a run is in progress shows "already running" and does nothing.
+
+Release the hotkey promptly after pressing it. The script sends ⌃⌘A about half a second later, and modifier keys still held down could combine with it.
+
+#### The hotkeys file
+
+Hotkeys live in their own local file, `~/.hammerspoon/forward-and-archive-hotkeys.lua`, separate from the module, so updating or re-installing the module never touches them:
 
 ```lua
 return {
-  { key = "F", label = "Leads",     to = "you+leads@example.com" },
+  { key = "L", label = "Leads",     to = "you+leads@example.com" },
   { key = "P", label = "Political", to = "you+political@example.com" },
 }
 ```
 
-Every hotkey is ⌃⌥⌘ plus its `key`; add `mods = { ... }` to an entry to change that. Several keys may share one address. The hotkeys are active only while Mail is the frontmost app, so a key can also be used by another hotkey outside Mail; set `M.mailOnly = false` in the module to make them global. Edit the file and reload the config. Without the file, ⌃⌥⌘F forwards to the AppleScript's `destAddress`, as before.
+| Field | Required | Meaning |
+|---|---|---|
+| `key` | yes | The key pressed with ⌃⌥⌘, e.g. `"L"` |
+| `to` | yes | Address the selected messages are forwarded to |
+| `label` | no | Name shown in the alert; defaults to the address |
+| `mods` | no | Modifiers for this hotkey only, e.g. `{ "ctrl", "cmd" }`; defaults to ⌃⌥⌘ |
 
-To add hotkeys without editing Lua, use the update script. It appends any hotkey whose key isn't already in the file and never changes or removes an existing one:
+If the file has a syntax error, Hammerspoon shows "hotkeys file unreadable" and falls back to the default ⌃⌥⌘F; the Hammerspoon Console shows the error.
+
+#### Adding a hotkey
+
+Use the update script, which appends any hotkey whose key isn't in the file yet and never changes or removes an existing one:
 
 ```bash
-./hammerspoon/update-hammerspoon.sh P=you+political@example.com=Political
+./hammerspoon/update-hammerspoon.sh L=you+leads@example.com=Leads
 ```
 
-Or list them in `hammerspoon/hotkeys.conf` (gitignored, so your addresses stay out of the repository; see `hotkeys.conf.example`) and run the script with no arguments. Add `--dry-run` to see what it would change.
+To keep a standing list, put it in `hammerspoon/hotkeys.conf`. This file is gitignored, so your addresses stay out of the repository; `hotkeys.conf.example` shows the format, one hotkey per line:
 
-Release the hotkey promptly after pressing it. The script sends ⌃⌘A about half a second later, and modifier keys still held down could combine with it.
+```
+L  you+leads@example.com      Leads
+P  you+political@example.com  Political
+```
+
+Then run the script with no arguments. On another Mac, the same `hotkeys.conf` and one script run give the same hotkeys.
+
+| Option | Effect |
+|---|---|
+| `KEY=ADDRESS[=LABEL]` | Hotkeys to ensure exist; replaces reading `hotkeys.conf` |
+| `--dry-run` | Shows what would change; writes nothing |
+| `--no-reload` | Skips reloading Hammerspoon |
+| `HS_DIR=…` | Uses another Hammerspoon folder (default `~/.hammerspoon`) |
+| `HOTKEYS_CONF=…` | Uses another hotkeys list (default `hammerspoon/hotkeys.conf`) |
+
+A key that is already bound to a different address is reported ("already bound to something else") and left unchanged.
+
+#### Changing or removing a hotkey
+
+The script only adds hotkeys, so make changes by hand:
+
+1. Edit or delete the entry in `~/.hammerspoon/forward-and-archive-hotkeys.lua`.
+2. Make the same change in `hammerspoon/hotkeys.conf`. Otherwise the next run of `update-hammerspoon.sh` adds a deleted hotkey back.
+3. Reload the config.
 
 ### Updating
 
@@ -204,7 +255,7 @@ Remove the `require("forward-and-archive")` line from `~/.hammerspoon/init.lua`,
 1. In Mail, click the account's **Inbox** in the sidebar, not All Mail or a smart mailbox.
 2. Click a message in the list so keyboard focus is on the message list.
 3. Select one or more messages (⌘-click or ⇧-click).
-4. Run the shortcut, or press the Hammerspoon hotkey (⌃⌥⌘F by default).
+4. Run the shortcut, or press a Hammerspoon hotkey (⌃⌥⌘F by default; see [Hotkeys](#hotkeys)).
 
 No dialog opens. A notification gives the result ("Out of Inbox: N of N", or the number of problems), and the full log is copied to the clipboard and appended to `~/Library/Logs/forward-and-archive.log`.
 
@@ -294,7 +345,10 @@ The message had already left the Inbox, for example because it was selected from
 Check that the account can send mail and that `destAddress` is correct.
 
 **Hammerspoon hotkey does nothing**
-Make sure Mail is the frontmost app and that the config loaded: the Hammerspoon Console should show no errors after **Reload Config**. Check that `~/.hammerspoon/init.lua` contains `require("forward-and-archive")`, and that no other app has claimed the same hotkey.
+Make sure Mail is the frontmost app (the hotkeys are off in every other app) and that the config loaded: the Hammerspoon Console should show no errors after **Reload Config**. Check that `~/.hammerspoon/init.lua` contains `require("forward-and-archive")`, that the key is listed in `~/.hammerspoon/forward-and-archive-hotkeys.lua`, and that no other app has claimed the same hotkey.
+
+**A hotkey I deleted came back**
+`update-hammerspoon.sh` re-adds every hotkey listed in `hammerspoon/hotkeys.conf`. Delete it there too (see [Changing or removing a hotkey](#changing-or-removing-a-hotkey)).
 
 **Hammerspoon:** `Forward and Archive failed — see Hammerspoon Console`
 Open the Console from the Hammerspoon menu-bar icon. The osascript error is printed there. "Not allowed to send keystrokes" means Accessibility isn't enabled for Hammerspoon. "Not authorized to send Apple events" means the Automation permission was denied.
